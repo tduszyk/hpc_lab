@@ -1,0 +1,1 @@
+%{{ security_baseline_group }} ALL=(root) NOPASSWD: /usr/bin/systemctl status node-health.service --no-pager, /usr/bin/systemctl restart node-health.timer, /usr/bin/journalctl -u node-health.service *

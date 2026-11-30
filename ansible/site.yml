@@ -5,6 +5,7 @@
   roles:
     - node_health
     - vlan_fabric
+    - security_baseline
 
 - name: Configure NFSv4 storage server
   hosts: head_nodes

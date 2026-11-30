@@ -1,0 +1,91 @@
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for roles/security_baseline
+- name: Install security, SELinux, and auditing packages
+  ansible.builtin.dnf:
+    name:
+      - audit
+      - policycoreutils-python-utils
+      - python3-libselinux
+    state: present
+
+- name: Ensure SELinux is enforcing in targeted mode
+  ansible.posix.selinux:
+    policy: targeted
+    state: enforcing
+
+- name: Ensure auditd is enabled and running
+  ansible.builtin.systemd:
+    name: auditd
+    enabled: true
+    state: started
+
+- name: Ensure HPC operator group exists with deterministic GID
+  ansible.builtin.group:
+    name: "{{ security_baseline_group }}"
+    gid: "{{ security_baseline_gid }}"
+    state: present
+
+- name: Ensure HPC operator user exists with deterministic UID
+  ansible.builtin.user:
+    name: "{{ security_baseline_user }}"
+    uid: "{{ security_baseline_uid }}"
+    group: "{{ security_baseline_group }}"
+    comment: "{{ security_baseline_user_comment }}"
+    shell: /bin/bash
+    create_home: true
+    state: present
+
+- name: Provision SSH authorized key for HPC Operator
+  ansible.posix.authorized_key:
+    user: "{{ security_baseline_user }}"
+    key: "{{ lookup('file', security_baseline_ssh_pubkey_path) }}"
+    state: present
+
+- name: Deploy scoped sudoers drop-in for HPC operators
+  ansible.builtin.template:
+    src: hpcops.sudoers.j2
+    dest: "/etc/sudoers.d/{{ security_baseline_group }}"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "/usr/sbin/visudo -cf %s"
+
+- name: Deploy hardened OpenSSH drop-in configuration
+  ansible.builtin.template:
+    src: 10-hpc-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-hpc-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "/usr/sbin/sshd -t -f %s"
+  notify: Reload sshd
+
+- name: Check current authselect profile and enbled features
+  ansible.builtin.command:
+    cmd: authselect current
+  register: security_baseline_authselect
+  changed_when: false
+  failed_when: false
+
+- name: Initialize minimal authselect profile with faillock when unconfigured
+  ansible.builtin.command:
+    cmd: authselect select minimal with-faillock --force
+  when: security_baseline_authselect.rc != 0
+  changed_when: true
+
+- name: Enable with-failock feature on existing authselect profile
+  ansible.builtin.command:
+    cmd: authselect enable-feature with-faillock
+  when:
+    - security_baseline_authselect.rc == 0
+    - "'with-faillock' not in security_baseline_authselect.stdout"
+  changed_when: true
+
+- name: Deploy pam_faillock configuration
+  ansible.builtin.template:
+    src: faillock.conf.j2
+    dest: /etc/security/faillock.conf
+    owner: root
+    group: root
+    mode: "0644"

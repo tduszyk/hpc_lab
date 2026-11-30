@@ -1,0 +1,8 @@
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+MaxAuthTries {{ security_baseline_ssh_max_auth_tries }}
+ClientAliveInterval {{ security_baseline_ssh_client_alive_interval }}
+ClientAliveCountMax {{ security_baseline_ssh_client_alive_count_max }}
+AllowGroups {{ security_baseline_ssh_allow_groups }}
