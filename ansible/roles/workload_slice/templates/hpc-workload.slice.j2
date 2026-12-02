@@ -1,0 +1,12 @@
+[Unit]
+Description={{ workload_slice_description }}
+Before=slices.target
+
+[Slice]
+CPUAccounting=yes
+MemoryAccounting=yes
+TasksAccounting=yes
+CPUQuota={{ workload_slice_cpu_quota }}
+MemoryHigh={{ workload_slice_memory_high }}
+MemoryMax={{ workload_slice_memory_max }}
+TasksMax={{ workload_slice_tasks_max }}

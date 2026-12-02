@@ -1,0 +1,35 @@
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for roles/workload_slice
+- name: Check default kernel boot argument for PSI
+  ansible.builtin.command:
+    cmd: grubby --info=DEFAULT
+  register: workload_slice_grubby_info
+  changed_when: false
+  when: workload_slice_enable_psi | bool
+
+- name: Enable Pressure Stall Information (psi=1) across all kernels
+  ansible.builtin.command:
+    cmd: grubby --update-kernel=ALL --args="psi=1"
+  when:
+    - workload_slice_enable_psi | bool
+    - "'psi=1' not in workload_slice_grubby_info.stdout"
+  changed_when: true
+  notify: Reboot node for kernel arguments
+
+- name: Deploy systemd workload slice unit
+  ansible.builtin.template:
+    src: hpc-workload.slice.j2
+    dest: "/etc/systemd/system/{{ workload_slice_name }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd daemon
+
+- name: Flush handlers before starting workoad slice
+  ansible.builtin.meta: flush_handlers
+
+- name: Ensure workload slice is active
+  ansible.builtin.systemd:
+    name: "{{ workload_slice_name }}"
+    state: started

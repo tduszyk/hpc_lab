@@ -1,0 +1,12 @@
+#SPDX-License-Identifier: MIT-0
+---
+# handlers file for roles/workload_slice
+- name: Reload systemd daemon
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Reboot node for kernel arguments
+  ansible.builtin.reboot:
+    msg: "Rebooting to activate psi=1 kernel parameter"
+    reboot_timeout: 180
+  when: workload_slice_reboot_on_karg_change | bool
