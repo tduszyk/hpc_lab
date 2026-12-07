@@ -19,3 +19,4 @@
   become: true
   roles:
     - nfs_client
+    - container_runtime

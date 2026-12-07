@@ -1,0 +1,57 @@
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for roles/container-runtime
+- name: Install rootless container runtime packages
+  ansible.builtin.dnf:
+    name: "{{ container_runtime_packages }}"
+    state: present
+
+- name: Ensure systemd user@.service drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/system/user@.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: 0755
+
+- name: Deploy cgroup v2 delegation drop-in for rootless user sessions
+  ansible.builtin.template:
+    src: delegate.conf.j2
+    dest: /etc/systemd/system/user@.service.d/delegate.conf
+    owner: root
+    group: root
+    mode: 0644
+  notify: Reload system daemon
+
+- name: Check existing subordinate UID mapping for container user
+  ansible.builtin.command:
+    cmd: "grep -q '^{{ container_runtime_user }}:' /etc/subuid"
+  register: container_runtime_subuid_check
+  changed_when: false
+  failed_when: false
+
+- name: Check existing subordinate GID mapping for container user
+  ansible.builtin.command:
+    cmd: "grep -q '^{{ container_runtime_user }}:' /etc/subgid"
+  register: container_runtime_subgid_check
+  changed_when: false
+  failed_when: false
+
+- name: Assign subordinate UID range when missing
+  ansible.builtin.command:
+    cmd: "usermod --add-subuids {{ container_runtime_subuid_range }} {{ container_runtime_user }}"
+  when: container_runtime_subuid_check.rc != 0
+  changed_when: true
+
+- name: Assign subordinate GID range when missing
+  ansible.builtin.command:
+    cmd: "usermod --add-subgids {{ container_runtime_subgid_range }} {{ container_runtime_user }}"
+  when: container_runtime_subgid_check.rc != 0
+  changed_when: true
+
+- name: Allow confined containers to access NFS shares (SELinux)
+  ansible.posix.seboolean:
+    name: virt_use_nfs
+    state: "{{ container_runtime_enable_nfs_sebool | bool }}"
+    persistent: true
+  when: ansible_selinux.status | default('disabled') == 'enabled'
