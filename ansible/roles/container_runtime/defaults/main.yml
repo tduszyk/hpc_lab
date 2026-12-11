@@ -4,6 +4,12 @@
 container_runtime_packages:
   - podman
 
+container_runtime_apptainer_packages:
+  - apptainer
+
+container_runtime_absent_packages:
+  - apptainer-suid
+
 container_runtime_user: "hpc_oper"
 container_runtime_subuid_range: "200000-265535"
 container_runtime_subgid_range: "200000-265535"

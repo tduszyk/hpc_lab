@@ -44,3 +44,11 @@
     name: nfs-server
     enabled: true
     state: started
+
+- name: Ensure hpc_oper shared scratch directory exists on NFS export
+  ansible.builtin.file:
+    path: "{{ nfs_server_export_path }}/hpc_oper"
+    state: directory
+    owner: "2001"
+    group: "2001"
+    mode: "0755"

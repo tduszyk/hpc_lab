@@ -1,10 +1,25 @@
 #SPDX-License-Identifier: MIT-0
 ---
 # tasks file for roles/container-runtime
-- name: Install rootless container runtime packages
+- name: Install rootless container runtime packages (Podman)
   ansible.builtin.dnf:
     name: "{{ container_runtime_packages }}"
     state: present
+
+- name: Ensure EPEL repository is installed for Apptainer
+  ansible.builtin.dnf:
+    name: epel-release
+    state: present
+
+- name: Install unprivileged Apptainer runtime
+  ansible.builtin.dnf:
+    name: "{{ container_runtime_apptainer_packages }}"
+    state: present
+
+- name: Ensure legacy setuid Apptainer package is absent
+  ansible.builtin.dnf:
+    name: "{{ container_runtime_absent_packages }}"
+    state: absent
 
 - name: Ensure systemd user@.service drop-in directory exists
   ansible.builtin.file:
